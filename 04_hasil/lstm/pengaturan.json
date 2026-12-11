@@ -1,0 +1,46 @@
+{
+  "pembagian": {
+    "latih": [
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023
+    ],
+    "validasi": [
+      2024
+    ],
+    "uji": [
+      2025
+    ]
+  },
+  "fitur": [
+    "angin_maks",
+    "angin_rata",
+    "u10_rata",
+    "v10_rata",
+    "gelombang_maks",
+    "gelombang_rata",
+    "musim_sin",
+    "musim_cos"
+  ],
+  "target": [
+    "angin_maks",
+    "gelombang_maks"
+  ],
+  "jendela": 14,
+  "horizon": 3,
+  "batas_angin_knot": 15.0,
+  "batas_gelombang_m": 1.25,
+  "tensorflow": "2.21.0",
+  "unit_lstm": 64,
+  "dropout": 0.2,
+  "laju_belajar": 0.001,
+  "batch": 32,
+  "epoch_maks": 200,
+  "sabar": 20,
+  "benih": 42
+}

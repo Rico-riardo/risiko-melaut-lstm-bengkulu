@@ -1,0 +1,21 @@
+lokasi,kategori,gabungan,angin_saja,gelombang_saja,penentu
+Utara (lepas Mukomuko),Perahu nelayan,21,41,23,keduanya
+Utara (lepas Mukomuko),Kapal tongkang,10,28,11,keduanya
+Utara (lepas Mukomuko),Kapal ferry,0,7,0,-
+Utara (lepas Mukomuko),Kapal besar,0,0,0,-
+Bengkulu Utara,Perahu nelayan,44,47,166,keduanya
+Bengkulu Utara,Kapal tongkang,22,33,77,keduanya
+Bengkulu Utara,Kapal ferry,0,8,0,-
+Bengkulu Utara,Kapal besar,0,0,0,-
+Kota Bengkulu,Perahu nelayan,95,95,292,angin
+Kota Bengkulu,Kapal tongkang,70,72,175,keduanya
+Kota Bengkulu,Kapal ferry,3,9,6,keduanya
+Kota Bengkulu,Kapal besar,0,1,0,-
+Seluma / Bengkulu Selatan,Perahu nelayan,103,105,270,keduanya
+Seluma / Bengkulu Selatan,Kapal tongkang,85,86,164,keduanya
+Seluma / Bengkulu Selatan,Kapal ferry,1,11,1,gelombang
+Seluma / Bengkulu Selatan,Kapal besar,0,0,0,-
+Kaur,Perahu nelayan,124,125,334,keduanya
+Kaur,Kapal tongkang,103,103,243,angin
+Kaur,Kapal ferry,8,20,23,keduanya
+Kaur,Kapal besar,0,0,0,-

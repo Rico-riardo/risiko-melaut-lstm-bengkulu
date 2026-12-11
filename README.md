@@ -19,6 +19,23 @@ Repositori ini berisi skrip untuk (1) mengunduh data ERA5 dari Copernicus Climat
 
 Data mentah (±104 MB, 40 file NetCDF) **tidak** disimpan di repositori. Jalankan `unduh_era5.py` untuk mengunduhnya kembali.
 
+Data olahan dan hasil analisis **disertakan** agar angka di artikel dapat diperiksa tanpa mengulang seluruh proses:
+
+| Berkas | Isi |
+|---|---|
+| `02_data_olahan/perjam_3lokasi.csv` | data per jam 2016–2025 di tiga titik: u10, v10, kecepatan angin (knot), tinggi gelombang (m), label risiko (aturan *dan* dan *atau*), waktu UTC dan WIB |
+| `02_data_olahan/harian_3lokasi.csv` | data harian (WIB): fitur LSTM, jumlah jam berisiko, status risiko, tahun, dan bagian data (latih/validasi/uji) |
+| `04_hasil/ringkasan_praproses.csv` | jumlah hari berisiko per tahun dan lokasi |
+| `04_hasil/perbandingan_semua_titik_2024.csv`, `04_hasil/risiko_bertingkat_5_lokasi_2024.csv`, `04_hasil/grafik_risiko_melaut_2024.png` | karakteristik risiko tahun 2024 (Tabel 4 dan Gambar 1 artikel) |
+| `04_hasil/lstm/metrik_regresi.csv` | RMSE dan MAE LSTM dan persistensi (Tabel 5) |
+| `04_hasil/lstm/metrik_peringatan.csv` | TP, FN, FP, TN, recall, precision, FAR, CSI (Tabel 6) |
+| `04_hasil/lstm/ramalan_uji_*.csv`, `grafik_ramalan_*.png` | ramalan harian data uji 2025 per lokasi (Gambar 2) |
+| `04_hasil/lstm/pengaturan.json`, `riwayat_latih.csv` | konfigurasi model dan riwayat pelatihan |
+| `04_hasil/uji_perbaikan/ringkasan.csv`, `hasil_per_benih.csv` | hasil uji perbaikan per varian dan benih acak (Tabel 7) |
+| `04_hasil/gambar_artikel/` | Gambar 1 dan Gambar 2 seperti yang dimuat dalam artikel |
+
+Model terlatih (`*.keras`) tidak disertakan; jalankan `latih_lstm.py` untuk melatih ulang.
+
 Kriteria risiko (BMKG, perahu nelayan): suatu jam berisiko bila kecepatan angin > 15 knot **dan** tinggi gelombang signifikan > 1,25 m; suatu hari (WIB) berisiko bila ada minimal satu jam berisiko.
 
 ## Struktur folder
@@ -55,6 +72,18 @@ Kriteria risiko (BMKG, perahu nelayan): suatu jam berisiko bila kecepatan angin 
 | `uji_perbaikan_lstm.py` | LSTM lokal dan spasial (PCA), keluaran nilai dan peluang, kalibrasi ambang pada data validasi, tiga benih acak | `04_hasil/uji_perbaikan/` (CSI) |
 
 Hasil di artikel diperoleh dengan Python 3.11 dan TensorFlow 2.21 pada CPU (Windows). Karena perbedaan perhitungan numerik antarperangkat, nilai yang dihasilkan di komputer lain dapat berbeda sedikit (sekitar ±0,01 pada CSI).
+
+## Gambar dalam artikel
+
+**Gambar 1.** Gelombang dan angin maksimum harian di perairan Kota Bengkulu tahun 2024; arsiran merah menandai hari yang memenuhi kriteria gabungan BMKG.
+
+![Gambar 1](04_hasil/gambar_artikel/gambar1_risiko_kota_bengkulu_2024.png)
+
+**Gambar 2.** Angin dan gelombang maksimum harian di perairan Kota Bengkulu pada data uji 2025 dibanding ramalan LSTM 1 hari ke depan; garis putus-putus merah adalah batas BMKG.
+
+![Gambar 2](04_hasil/gambar_artikel/gambar2_ramalan_lstm_kota_bengkulu_2025.png)
+
+Grafik ramalan untuk ketiga lokasi ada di `04_hasil/lstm/grafik_ramalan_{utara,kota,kaur}.png`.
 
 ## Sitasi data
 
