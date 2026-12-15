@@ -1,92 +1,64 @@
-"""Praproses data ERA5 untuk tiga titik perairan Bengkulu.
+"""Langkah 2: mengubah file ERA5 menjadi data per jam dan data harian di tiga titik.
 
-Penelitian: Evaluasi Peringatan Dini Risiko Melaut Perahu Nelayan Berbasis
-Ramalan LSTM dan Kriteria Gabungan BMKG di Perairan Bengkulu (Rico Riardo).
+Cara pakai (dari folder utama repositori):
+    python 03_skrip/praproses_3lokasi.py
 
-Cara pakai (di Anaconda Prompt):
-    conda activate lstm
-    cd /d D:\\ARTIKEL_ILMIAH\\Data_Artikel
-    python 03_skrip\\praproses_3lokasi.py
+Masukan : 01_data_mentah/ERA5_<tahun>/era5_{angin,gelombang}_<tahun>_{jan-jun,jul-des}.nc
+Keluaran: 02_data_olahan/perjam_3lokasi.csv    data per jam (UTC dan WIB) dan label risiko per jam
+          02_data_olahan/harian_3lokasi.csv    data harian (WIB): fitur LSTM dan status risiko harian
+          04_hasil/ringkasan_praproses.csv     jumlah hari berisiko per tahun dan lokasi
 
-Masukan : 01_data_mentah\\ERA5_<tahun>\\era5_{angin,gelombang}_<tahun>_{jan-jun,jul-des}.nc
-Keluaran: 02_data_olahan\\perjam_3lokasi.csv
-          02_data_olahan\\harian_3lokasi.csv
-          04_hasil\\ringkasan_praproses.csv
+Urutan pengolahan:
+  1. ambil nilai u10, v10, dan swh di titik grid terdekat untuk setiap lokasi
+  2. hitung kecepatan angin = akar(u10^2 + v10^2), ubah m/s ke knot
+  3. beri label setiap jam: berisiko jika angin > 15 knot DAN gelombang > 1,25 m
+  4. geser waktu UTC ke WIB (+7 jam), lalu ringkas per hari (hanya hari yang lengkap 24 jam)
+  5. hari berstatus berisiko jika minimal satu jam berlabel berisiko
+  6. periksa mutu: jam hilang, jam dobel, nilai kosong
 
-Skrip memproses tahun yang filenya sudah lengkap, jadi bisa dijalankan
-sebelum unduhan 2016-2025 selesai dan diulang setelahnya.
+Tahun yang filenya belum lengkap dilewati, jadi skrip bisa dijalankan sebelum unduhan selesai.
 """
-import os
 import sys
-import glob
 
 import numpy as np
 import pandas as pd
 import xarray as xr
 
-# ---------------------------------------------------------------- pengaturan
-LOKASI = {                      # nama: (lintang, bujur), titik grid ERA5 di laut
-    "utara": (-2.5, 100.5),     # perairan utara (Mukomuko)
-    "kota": (-4.0, 102.0),      # perairan Kota Bengkulu
-    "kaur": (-5.0, 103.0),      # perairan Kaur
-}
-MS_KE_KNOT = 1.943844           # 1 m/s = 1,943844 knot
-BATAS_ANGIN = 15.0              # knot  (BMKG, perahu nelayan)
-BATAS_GELOMBANG = 1.25          # meter (BMKG, perahu nelayan)
-ZONA_WAKTU = 7                  # ERA5 memakai UTC; hari dihitung dalam WIB (UTC+7)
-PEMBAGIAN = {"latih": range(2016, 2024), "validasi": [2024], "uji": [2025]}
-
-AKAR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-MENTAH = os.path.join(AKAR, "01_data_mentah")
-OLAHAN = os.path.join(AKAR, "02_data_olahan")
-HASIL = os.path.join(AKAR, "04_hasil")
+import pengaturan as P
+from umum import file_era5, siapkan_konsol, tahun_lengkap
 
 
 def bagian_data(tahun):
-    for nama, daftar in PEMBAGIAN.items():
+    """Nama bagian data (latih, validasi, uji) untuk sebuah tahun."""
+    for nama, daftar in P.PEMBAGIAN.items():
         if tahun in daftar:
             return nama
     return "lain"
 
 
-def tahun_lengkap():
-    """Tahun yang keempat filenya sudah ada."""
-    hasil = []
-    for folder in sorted(glob.glob(os.path.join(MENTAH, "ERA5_*"))):
-        tahun = int(os.path.basename(folder).split("_")[1])
-        perlu = [os.path.join(folder, f"era5_{j}_{tahun}_{p}.nc")
-                 for j in ("angin", "gelombang") for p in ("jan-jun", "jul-des")]
-        if all(os.path.exists(f) for f in perlu):
-            hasil.append(tahun)
-        else:
-            print(f"  lewati {tahun}: file belum lengkap")
-    return hasil
-
-
 def ambil_titik(ds, var, lat, lon):
-    """Nilai satu variabel di satu titik grid; berhenti kalau titiknya tidak tepat atau kosong."""
+    """Nilai satu variabel di satu titik grid; berhenti jika titik itu tidak ada di grid."""
     titik = ds[var].sel(latitude=lat, longitude=lon, method="nearest")
     if abs(float(titik.latitude) - lat) > 1e-6 or abs(float(titik.longitude) - lon) > 1e-6:
-        sys.exit(f"Titik {lat},{lon} tidak ada di grid {var}.")
+        sys.exit(f"Titik {lat}, {lon} tidak ada di grid {var}. Periksa LOKASI di pengaturan.py.")
     return titik.values
 
 
 def baca_tahun(tahun):
-    folder = os.path.join(MENTAH, f"ERA5_{tahun}")
-    buka = lambda jenis: xr.concat(
-        [xr.open_dataset(os.path.join(folder, f"era5_{jenis}_{tahun}_{p}.nc")) for p in ("jan-jun", "jul-des")],
-        dim="valid_time")
-    angin, gel_ds = buka("angin"), buka("gelombang")
+    """Membaca dua paruh satu tahun lalu mengambil nilai per jam di setiap lokasi."""
+    buka = lambda jenis: xr.concat([xr.open_dataset(file_era5(tahun, p, jenis)) for p in P.PARUH_TAHUN],
+                                   dim="valid_time")
+    angin, gelombang = buka("angin"), buka("gelombang")
     waktu = pd.to_datetime(angin.valid_time.values)
-    if not np.array_equal(angin.valid_time.values, gel_ds.valid_time.values):
+    if not np.array_equal(angin.valid_time.values, gelombang.valid_time.values):
         sys.exit(f"{tahun}: waktu file angin dan gelombang tidak sama.")
 
     tabel = []
-    for nama, (lat, lon) in LOKASI.items():
+    for nama, (lat, lon) in P.LOKASI.items():
         u = ambil_titik(angin, "u10", lat, lon)
         v = ambil_titik(angin, "v10", lat, lon)
-        kec = np.hypot(u, v) * MS_KE_KNOT                    # nilai penuh, belum dibulatkan
-        gel = ambil_titik(gel_ds, "swh", lat, lon)
+        kec = np.hypot(u, v) * P.MS_KE_KNOT                     # nilai penuh, belum dibulatkan
+        gel = ambil_titik(gelombang, "swh", lat, lon)
         tabel.append(pd.DataFrame({
             "waktu_utc": waktu,
             "lokasi": nama,
@@ -95,24 +67,16 @@ def baca_tahun(tahun):
             "angin_knot": kec.round(2),
             "gelombang_m": gel.round(3),
             # status dihitung dari nilai penuh supaya pembulatan tidak menggeser batas 15 knot / 1,25 m
-            "berisiko_dan": ((kec > BATAS_ANGIN) & (gel > BATAS_GELOMBANG)).astype(int),
-            "berisiko_atau": ((kec > BATAS_ANGIN) | (gel > BATAS_GELOMBANG)).astype(int),
+            "berisiko_dan": ((kec > P.BATAS_ANGIN) & (gel > P.BATAS_GELOMBANG)).astype(int),
+            "berisiko_atau": ((kec > P.BATAS_ANGIN) | (gel > P.BATAS_GELOMBANG)).astype(int),
         }))
-    angin.close(); gel_ds.close()
+    angin.close()
+    gelombang.close()
     return pd.concat(tabel, ignore_index=True)
 
 
-def main():
-    print("Praproses ERA5 tiga titik perairan Bengkulu")
-    daftar = tahun_lengkap()
-    if not daftar:
-        sys.exit("Belum ada tahun yang lengkap di 01_data_mentah.")
-    print("  tahun diproses:", ", ".join(map(str, daftar)))
-
-    perjam = pd.concat([baca_tahun(t) for t in daftar], ignore_index=True)
-    perjam = perjam.sort_values(["lokasi", "waktu_utc"]).reset_index(drop=True)
-
-    # Pemeriksaan mutu: jam hilang, jam dobel, nilai kosong
+def periksa_mutu(perjam):
+    """Mencari jam dobel, celah waktu, dan nilai kosong; mengembalikan daftar masalah."""
     masalah = []
     for nama, g in perjam.groupby("lokasi"):
         selisih = g["waktu_utc"].diff().dropna().dt.total_seconds().div(3600)
@@ -123,10 +87,11 @@ def main():
             masalah.append(f"{nama}: {len(celah)} celah waktu (tahun yang belum diunduh ikut terhitung)")
         if g[["angin_knot", "gelombang_m"]].isna().any().any():
             masalah.append(f"{nama}: ada nilai kosong")
+    return masalah
 
-    perjam["waktu_wib"] = perjam["waktu_utc"] + pd.Timedelta(hours=ZONA_WAKTU)
 
-    # Ringkasan harian (hari WIB, hanya hari yang lengkap 24 jam)
+def ringkas_harian(perjam):
+    """Ringkasan per hari WIB; hari di tepi data yang kurang dari 24 jam dibuang."""
     perjam["tanggal"] = perjam["waktu_wib"].dt.normalize()
     harian = (perjam.groupby(["lokasi", "tanggal"])
               .agg(jumlah_jam=("angin_knot", "size"),
@@ -139,35 +104,49 @@ def main():
                    jam_berisiko=("berisiko_dan", "sum"),
                    jam_berisiko_atau=("berisiko_atau", "sum"))
               .reset_index())
-    tidak_lengkap = (harian.jumlah_jam < 24).sum()
+    tidak_lengkap = int((harian.jumlah_jam < 24).sum())
     harian = harian[harian.jumlah_jam == 24].drop(columns="jumlah_jam")
-    harian["status_dan"] = (harian.jam_berisiko > 0).astype(int)        # aturan BMKG (angin DAN gelombang)
-    harian["status_atau"] = (harian.jam_berisiko_atau > 0).astype(int)  # pembanding (angin ATAU gelombang)
+    harian["status_dan"] = (harian.jam_berisiko > 0).astype(int)         # kriteria gabungan BMKG
+    harian["status_atau"] = (harian.jam_berisiko_atau > 0).astype(int)   # pembanding: salah satu ambang
     harian["tahun"] = harian.tanggal.dt.year
     harian["bagian"] = harian.tahun.map(bagian_data)
     for kol in ["angin_maks", "angin_rata", "gelombang_maks", "gelombang_rata"]:
         harian[kol] = harian[kol].round(2)
     for kol in ["u10_rata", "v10_rata"]:
         harian[kol] = harian[kol].round(3)
+    return harian, tidak_lengkap
 
-    os.makedirs(OLAHAN, exist_ok=True)
-    os.makedirs(HASIL, exist_ok=True)
-    perjam.drop(columns="tanggal").to_csv(os.path.join(OLAHAN, "perjam_3lokasi.csv"), index=False)
-    harian.to_csv(os.path.join(OLAHAN, "harian_3lokasi.csv"), index=False, date_format="%Y-%m-%d")
 
+def main():
+    siapkan_konsol()
+    print("Praproses ERA5 tiga titik perairan Bengkulu")
+    daftar = tahun_lengkap()
+    if not daftar:
+        sys.exit("Belum ada tahun yang lengkap di 01_data_mentah. Jalankan dulu: python 03_skrip/unduh_era5.py")
+    print("  tahun diproses:", ", ".join(map(str, daftar)))
+
+    perjam = pd.concat([baca_tahun(t) for t in daftar], ignore_index=True)
+    perjam = perjam.sort_values(["lokasi", "waktu_utc"]).reset_index(drop=True)
+    masalah = periksa_mutu(perjam)
+    perjam["waktu_wib"] = perjam["waktu_utc"] + pd.Timedelta(hours=P.ZONA_WAKTU_JAM)
+    harian, tidak_lengkap = ringkas_harian(perjam)
+
+    P.FOLDER_OLAHAN.mkdir(parents=True, exist_ok=True)
+    P.FOLDER_HASIL.mkdir(parents=True, exist_ok=True)
+    perjam.drop(columns="tanggal").to_csv(P.FILE_PERJAM, index=False)
+    harian.to_csv(P.FILE_HARIAN, index=False, date_format="%Y-%m-%d")
     ringkas = (harian.groupby(["tahun", "lokasi"])
                .agg(hari=("status_dan", "size"), hari_berisiko=("status_dan", "sum"),
                     hari_berisiko_atau=("status_atau", "sum"),
                     angin_maks=("angin_maks", "max"), gelombang_maks=("gelombang_maks", "max"))
                .reset_index())
-    ringkas.to_csv(os.path.join(HASIL, "ringkasan_praproses.csv"), index=False)
+    ringkas.to_csv(P.FOLDER_HASIL / "ringkasan_praproses.csv", index=False)
 
-    print(f"\n  data per jam : {len(perjam):,} baris  -> 02_data_olahan\\perjam_3lokasi.csv")
-    print(f"  data harian  : {len(harian):,} baris  -> 02_data_olahan\\harian_3lokasi.csv")
+    print(f"\n  data per jam : {len(perjam):,} baris  -> {P.FILE_PERJAM.relative_to(P.AKAR)}")
+    print(f"  data harian  : {len(harian):,} baris  -> {P.FILE_HARIAN.relative_to(P.AKAR)}")
     print(f"  hari tepi yang dibuang (kurang dari 24 jam WIB): {tidak_lengkap}")
-    print("\n  Hari berisiko (aturan DAN) per tahun:")
-    tabel = ringkas.pivot(index="tahun", columns="lokasi", values="hari_berisiko")[list(LOKASI)]
-    print(tabel.to_string())
+    print("\n  Hari berisiko (kriteria gabungan BMKG) per tahun:")
+    print(ringkas.pivot(index="tahun", columns="lokasi", values="hari_berisiko")[list(P.LOKASI)].to_string())
     print("\n  Pemeriksaan mutu:", "tidak ada masalah" if not masalah else "")
     for m in masalah:
         print("   -", m)
