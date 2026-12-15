@@ -124,12 +124,12 @@ def main():
                         help="tahun yang diunduh (bawaan: 2016-2025)")
     args = parser.parse_args()
 
-    periksa_syarat()
-    P.FOLDER_MENTAH.mkdir(parents=True, exist_ok=True)
     tugas = [(t, p, b) for t in args.tahun for p, b in P.PARUH_TAHUN.items() if not sudah_ada(t, p)]
     if not tugas:
         print("Semua file ERA5 yang diminta sudah ada. Lanjut ke praproses.")
         return
+    periksa_syarat()                     # akun dan kunci API hanya diperlukan jika masih ada yang diunduh
+    P.FOLDER_MENTAH.mkdir(parents=True, exist_ok=True)
     print(f"{len(tugas)} permintaan akan dikirim ke Copernicus satu per satu.")
     print("Antrean Copernicus bisa memakan beberapa menit sampai beberapa jam per permintaan.")
     print("Biarkan laptop menyala dan terhubung internet. Tekan Ctrl+C untuk berhenti.\n", flush=True)
