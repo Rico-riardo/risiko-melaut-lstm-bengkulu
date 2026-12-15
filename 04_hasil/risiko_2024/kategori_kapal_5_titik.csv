@@ -1,0 +1,21 @@
+titik,jenis_kapal,batas_angin_knot,batas_gelombang_m,hari_berisiko
+Utara,Perahu nelayan,15.0,1.25,21
+Utara,Kapal tongkang,16.0,1.5,11
+Utara,Kapal ferry,21.0,2.5,0
+Utara,Kapal ukuran besar,27.0,4.0,0
+Bengkulu Utara,Perahu nelayan,15.0,1.25,49
+Bengkulu Utara,Kapal tongkang,16.0,1.5,22
+Bengkulu Utara,Kapal ferry,21.0,2.5,0
+Bengkulu Utara,Kapal ukuran besar,27.0,4.0,0
+Kota Bengkulu,Perahu nelayan,15.0,1.25,94
+Kota Bengkulu,Kapal tongkang,16.0,1.5,72
+Kota Bengkulu,Kapal ferry,21.0,2.5,3
+Kota Bengkulu,Kapal ukuran besar,27.0,4.0,0
+Seluma,Perahu nelayan,15.0,1.25,101
+Seluma,Kapal tongkang,16.0,1.5,83
+Seluma,Kapal ferry,21.0,2.5,1
+Seluma,Kapal ukuran besar,27.0,4.0,0
+Kaur,Perahu nelayan,15.0,1.25,123
+Kaur,Kapal tongkang,16.0,1.5,102
+Kaur,Kapal ferry,21.0,2.5,10
+Kaur,Kapal ukuran besar,27.0,4.0,0
