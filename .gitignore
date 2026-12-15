@@ -1,14 +1,20 @@
-# data besar: diunduh ulang dengan skrip, tidak disimpan di repositori
+# Data mentah ERA5 (sekitar 104 MB): diunduh ulang dengan 03_skrip/unduh_era5.py
 01_data_mentah/*
-02_data_olahan/*
-04_hasil/*
-!*/.gitkeep
+!01_data_mentah/.gitkeep
 *.nc
 *.zip
+
+# Berkas besar yang dibuat ulang oleh skrip
 *.keras
-# kredensial Copernicus: JANGAN pernah diunggah
+04_hasil/uji_perbaikan/grid_harian.npz
+
+# Kredensial Copernicus: JANGAN pernah diunggah
 .cdsapirc
-# Python
+
+# Python dan editor
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
